@@ -6,6 +6,8 @@ let slots = [{ name: '', id: '', seen: 0 }, { name: '', id: '', seen: 0 }, { nam
 const B = { BUZZ: 0x2800, BLUE: 0x4010, ORANGE: 0x8020, GREEN: 0x1040, YELLOW: 0x0480, UP: 0x0010, DOWN: 0x0040, START: 0x4008 };
 
 http.createServer((req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/' || u.pathname === '/buzz') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
