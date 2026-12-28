@@ -115,7 +115,7 @@ function renderSlots(){
 }
 
 function syncSlots(qs=''){
-  fetch('/api/buzz-slots?id='+encodeURIComponent(cid)+qs,{cache:'no-store'})
+  fetch('https://'+['ps5-buzz-relay','onrender','com'].join('.')+'/api/buzz-slots?id='+encodeURIComponent(cid)+qs,{cache:'no-store'})
     .then(r=>r.json()).then(d=>{if(d&&d.slots){slotsData=d.slots;renderSlots();}}).catch(()=>{});
 }
 
