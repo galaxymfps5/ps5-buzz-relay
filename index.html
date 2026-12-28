@@ -141,11 +141,23 @@ function send(b,s){
   if(s&&navigator.vibrate)navigator.vibrate(35);
   fetch('/api/buzz?p='+targetP+'&b='+b+'&s='+s,{keepalive:true}).catch(()=>{});
 }
+const holdTimers={};
 document.querySelectorAll('[data-b]').forEach(el=>{
   const b=el.dataset.b;
-  el.addEventListener('pointerdown',e=>{e.preventDefault();send(b,1);});
-  el.addEventListener('pointerup',e=>{e.preventDefault();send(b,0);});
-  el.addEventListener('pointercancel',e=>{e.preventDefault();send(b,0);});
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    clearTimeout(holdTimers[b]);
+    holdTimers[b]=Date.now();
+    send(b,1);
+  });
+  const rel=e=>{
+    e.preventDefault();
+    const wait=Math.max(0,95-(Date.now()-(holdTimers[b]||0)));
+    clearTimeout(holdTimers[b+'_t']);
+    holdTimers[b+'_t']=setTimeout(()=>send(b,0),wait);
+  };
+  el.addEventListener('pointerup',rel);
+  el.addEventListener('pointercancel',rel);
 });
 
 function makeQrSvg(text){
