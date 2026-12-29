@@ -13,15 +13,15 @@
 <link id="favIcon" rel="icon" type="image/png">
 <link id="appManifest" rel="manifest">
 <style>
-*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#0d0f14;color:#fff;font-family:system-ui,-apple-system,sans-serif}
 body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;border:5px solid transparent;transition:border-color .06s}
 .hdr{display:flex;gap:5px;align-items:center}
 .dot{width:12px;height:12px;border-radius:50%;background:#eab308;flex-shrink:0;box-shadow:0 0 8px #eab308}
 .dot.ok{background:#22c55e;box-shadow:0 0 8px #22c55e}
-.name-box{flex:1;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#171b24;color:#fff;font-size:14px;font-weight:700;user-select:text;-webkit-user-select:text}
+.name-box{flex:1;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#171b24;color:#fff;font-size:14px;font-weight:700;user-select:text;-webkit-user-select:text;touch-action:auto}
 .name-box:focus{outline:none;border-color:#ef4444}
-.icon-btn{padding:8px 8px;border-radius:10px;border:1px solid #2a303c;background:#1c212c;color:#e2e8f0;font-weight:800;font-size:12px;white-space:nowrap}
+.icon-btn{padding:8px 7px;border-radius:10px;border:1px solid #2a303c;background:#1c212c;color:#e2e8f0;font-weight:800;font-size:12px;white-space:nowrap}
 .icon-btn:active{background:#2d3546}
 .kick-btn{background:#3b1219;border-color:#ef4444;color:#fca5a5}
 .players{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -44,15 +44,22 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
 .yellow{background:linear-gradient(180deg,#facc15,#ca8a04);color:#111}
 .nav{display:flex;gap:8px}
 .nbtn{flex:1;padding:9px;border-radius:9px;border:1px solid #262c38;background:#161a23;color:#cbd5e1;font-weight:700;font-size:13px}
-.modal{position:fixed;inset:0;background:rgba(5,7,10,.88);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal{position:fixed;inset:0;background:rgba(5,7,10,.9);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
 .modal.open{display:flex}
-.card{background:#171b24;border:1px solid #2e3545;border-radius:20px;padding:20px;max-width:340px;width:100%;text-align:center}
+.card{background:#171b24;border:1px solid #2e3545;border-radius:20px;padding:20px;max-width:350px;width:100%;text-align:center}
 .card h3{margin:0 0 6px;font-size:19px}
-.card p{margin:0 0 14px;font-size:13px;color:#94a3b8;word-break:break-all}
+.card p{margin:0 0 12px;font-size:13px;color:#94a3b8;word-break:break-word}
 .qr-wrap{background:#fff;padding:14px;border-radius:14px;display:inline-block;margin-bottom:14px}
-.pin-in{width:100%;padding:12px;border-radius:11px;border:1px solid #2e3545;background:#0d0f14;color:#fff;font-size:22px;font-weight:900;text-align:center;letter-spacing:6px;margin-bottom:12px;user-select:text;-webkit-user-select:text}
+.pin-in{width:100%;padding:12px;border-radius:11px;border:1px solid #2e3545;background:#0d0f14;color:#fff;font-size:22px;font-weight:900;text-align:center;letter-spacing:6px;margin-bottom:12px;user-select:text;-webkit-user-select:text;touch-action:auto}
 .close-btn{width:100%;padding:12px;border-radius:11px;border:none;background:#ef4444;color:#fff;font-weight:800;font-size:15px}
 .cancel-btn{width:100%;padding:10px;border-radius:11px;border:1px solid #2e3545;background:transparent;color:#94a3b8;font-weight:700;font-size:13px;margin-top:8px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat-box{background:#0d0f14;border:1px solid #262c38;border-radius:12px;padding:10px}
+.stat-val{font-size:20px;font-weight:900;color:#22c55e}
+.stat-lbl{font-size:11px;color:#94a3b8;margin-top:2px}
+.rx-pad{width:100%;padding:26px 12px;border-radius:16px;border:2px solid #2e3545;background:#1c212c;color:#fff;font-size:18px;font-weight:900;margin-bottom:10px}
+.rx-pad.wait{background:#7f1d1d;border-color:#ef4444}
+.rx-pad.go{background:#15803d;border-color:#22c55e}
 </style>
 </head>
 <body>
@@ -60,11 +67,11 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   <span id="dot" class="dot" title="Connection status"></span>
   <input id="pname" class="name-box" type="text" maxlength="14" placeholder="Your Name">
   <button id="sndBtn" class="icon-btn" onclick="toggleSnd()">🔊</button>
+  <button class="icon-btn" onclick="openTiming()">⏱️</button>
   <button class="icon-btn kick-btn" onclick="kickAll()">Kick All</button>
   <button class="icon-btn" onclick="leaveSeat()">Leave</button>
   <button class="icon-btn" onclick="openCloud()">☁️</button>
   <button class="icon-btn" onclick="openQr()">QR</button>
-  <button class="icon-btn" onclick="toggleFs()">Full</button>
 </div>
 <div class="players">
   <button class="pbtn" data-p="0" onclick="claimSeat(0)"><span class="tag">P1</span><span class="who" id="w0">Open</span></button>
@@ -73,7 +80,7 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   <button class="pbtn" data-p="3" onclick="claimSeat(3)"><span class="tag">P4</span><span class="who" id="w3">Open</span></button>
 </div>
 <button class="buzz" data-b="BUZZ">TAP P1–P4</button>
-<div class="opts">
+<div class="opts" id="optWrap">
   <button class="opt blue" data-b="BLUE">BLUE</button>
   <button class="opt orange" data-b="ORANGE">ORANGE</button>
   <button class="opt green" data-b="GREEN">GREEN</button>
@@ -109,6 +116,19 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
     <button class="close-btn" onclick="saveCloud()">Save &amp; Connect</button>
     <button class="cancel-btn" onclick="clearCloud()">Disable Cloud (Local Wi-Fi Only)</button>
     <button class="cancel-btn" onclick="closeCloud()">Close</button>
+  </div>
+</div>
+<div id="timemodal" class="modal" onclick="if(event.target===this)closeTiming()">
+  <div class="card">
+    <h3>⏱️ Sync &amp; Timing Test</h3>
+    <p id="timeDesc">Measures your live input delay to the game and tests reaction timing.</p>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-val" id="pingVal">-- ms</div><div class="stat-lbl">One-Way Input Lag</div></div>
+      <div class="stat-box"><div class="stat-val" id="rxVal">-- ms</div><div class="stat-lbl">Last Reaction Tap</div></div>
+    </div>
+    <button id="rxPad" class="rx-pad">TAP TO START REACTION TEST</button>
+    <button class="close-btn" onclick="runPingTest()">Re-Test Network Ping</button>
+    <button class="cancel-btn" onclick="closeTiming()">Close</button>
   </div>
 </div>
 <script>
@@ -172,6 +192,65 @@ function clearCloud(){
   closeCloud();
   location.reload();
 }
+
+function openTiming(){
+  document.getElementById('timemodal').classList.add('open');
+  runPingTest();
+}
+function closeTiming(){
+  clearTimeout(rxTimer);
+  rxState='idle';
+  document.getElementById('timemodal').classList.remove('open');
+}
+async function runPingTest(){
+  const el=document.getElementById('pingVal');
+  el.textContent='Testing...';
+  const samples=[];
+  for(let i=0;i<5;i++){
+    const t0=performance.now();
+    try{
+      await fetch(BASE+'/api/ping?t='+i,{cache:'no-store'});
+      const rtt=performance.now()-t0;
+      if(i>0)samples.push(rtt);
+    }catch{}
+  }
+  if(!samples.length){el.textContent='Offline';return;}
+  const avgRtt=samples.reduce((a,b)=>a+b,0)/samples.length;
+  const oneWay=Math.round(avgRtt/2);
+  el.textContent=oneWay+' ms';
+  document.getElementById('timeDesc').textContent=isLocalHost
+    ?'Local Wi-Fi mode: ~'+oneWay+' ms button delay (virtually instant!).'
+    :'Cloud mode: ~'+oneWay+' ms button delay + Discord stream video lag.';
+}
+let rxState='idle',rxStart=0,rxTimer=null;
+const rxPad=document.getElementById('rxPad');
+rxPad.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(rxState==='idle'||rxState==='done'){
+    rxState='wait';
+    rxPad.className='rx-pad wait';
+    rxPad.textContent='WAIT FOR GREEN...';
+    rxTimer=setTimeout(()=>{
+      rxState='go';
+      rxStart=performance.now();
+      rxPad.className='rx-pad go';
+      rxPad.textContent='BUZZ NOW!';
+      feedback('GREEN');
+    },1000+Math.random()*2000);
+  }else if(rxState==='wait'){
+    clearTimeout(rxTimer);
+    rxState='done';
+    rxPad.className='rx-pad';
+    rxPad.textContent='TOO EARLY! TAP TO RETRY';
+  }else if(rxState==='go'){
+    const ms=Math.round(performance.now()-rxStart);
+    rxState='done';
+    rxPad.className='rx-pad';
+    rxPad.textContent=ms+' ms — TAP TO TRY AGAIN';
+    document.getElementById('rxVal').textContent=ms+' ms';
+    send('BUZZ',1);setTimeout(()=>send('BUZZ',0),110);
+  }
+});
 
 let hostKey=localStorage.getItem('buzz_host_key')||'';
 function closePin(){document.getElementById('pinmodal').classList.remove('open');}
@@ -307,11 +386,6 @@ startEvents();
 syncSlots();
 setInterval(()=>syncSlots(),10000);
 
-function toggleFs(){
-  if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});
-  else document.exitFullscreen?.().catch(()=>{});
-}
-
 function send(b,s){
   if(s){
     if(navigator.vibrate)navigator.vibrate(25);
@@ -320,24 +394,42 @@ function send(b,s){
   const targetP=mySeat>=0?mySeat:0;
   fetch(BASE+'/api/buzz?p='+targetP+'&b='+b+'&s='+s,{method:'POST',keepalive:true}).catch(()=>{});
 }
-document.querySelectorAll('[data-b]').forEach(el=>{
+
+let activeBtn=null;
+function pressEl(el){
+  if(!el||el===activeBtn)return;
   const b=el.dataset.b;
+  if(!b)return;
+  if(mySeat<0&&(b==='BUZZ'||b==='BLUE'||b==='ORANGE'||b==='GREEN'||b==='YELLOW'))return;
+  releaseActive();
+  activeBtn=el;
+  el.classList.add('pressed');
+  send(b,1);
+}
+function releaseActive(){
+  if(!activeBtn)return;
+  const b=activeBtn.dataset.b;
+  activeBtn.classList.remove('pressed');
+  activeBtn=null;
+  if(b)send(b,0);
+}
+
+document.querySelectorAll('[data-b]').forEach(el=>{
   el.addEventListener('pointerdown',e=>{
     e.preventDefault();
-    if(mySeat<0&&(b==='BUZZ'||b==='BLUE'||b==='ORANGE'||b==='GREEN'||b==='YELLOW'))return;
-    el.classList.add('pressed');
-    send(b,1);
+    pressEl(el);
   });
-  const rel=e=>{
-    e.preventDefault();
-    if(el.classList.contains('pressed')){
-      el.classList.remove('pressed');
-      send(b,0);
-    }
-  };
-  el.addEventListener('pointerup',rel);
-  el.addEventListener('pointercancel',rel);
 });
+document.addEventListener('pointermove',e=>{
+  if(!activeBtn)return;
+  const hit=document.elementFromPoint(e.clientX,e.clientY);
+  const btn=hit&&hit.closest('[data-b]');
+  if(btn&&btn!==activeBtn&&btn.classList.contains('opt')&&activeBtn.classList.contains('opt')){
+    pressEl(btn);
+  }
+});
+document.addEventListener('pointerup',releaseActive);
+document.addEventListener('pointercancel',releaseActive);
 
 function makeQrSvg(text){
   const bytes=new TextEncoder().encode(text);
