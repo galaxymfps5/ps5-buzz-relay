@@ -1,6 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 
+const HOST_KEY = '2026'; // Change this 4-digit host PIN to anything you like
 const html = fs.readFileSync('index.html', 'utf8');
 let heldMask = [0, 0, 0, 0];
 let pendingMask = [0, 0, 0, 0];
@@ -99,8 +100,9 @@ http.createServer((req, res) => {
     const p = +u.searchParams.get('p');
     const id = (u.searchParams.get('id') || '').slice(0, 32);
     const name = (u.searchParams.get('name') || '').trim().slice(0, 14);
+    const key = u.searchParams.get('key') || '';
 
-    if (act === 'reset') {
+    if (act === 'reset' && key === HOST_KEY) {
       for (let i = 0; i < 4; i++) { slots[i] = { name: '', id: '', seen: 0 }; heldMask[i] = 0; pendingMask[i] = 0; }
       changed = true;
     } else if (act === 'claim' && p >= 0 && p < 4 && id) {
