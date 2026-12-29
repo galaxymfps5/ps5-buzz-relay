@@ -1,7 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 
-const HOST_KEY = '2026'; // Change this 4-digit host PIN to anything you like
+const HOST_KEY = '2026';
 const html = fs.readFileSync('index.html', 'utf8');
 let heldMask = [0, 0, 0, 0];
 let pendingMask = [0, 0, 0, 0];
@@ -59,6 +59,11 @@ http.createServer((req, res) => {
   if (u.pathname === '/' || u.pathname === '/buzz') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(html);
+  }
+
+  if (u.pathname === '/api/ping') {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    return res.end(String(now));
   }
 
   if (u.pathname === '/api/events') {
