@@ -17,12 +17,14 @@
 html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#0d0f14;color:#fff;font-family:system-ui,-apple-system,sans-serif}
 body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;border:5px solid transparent;transition:border-color .06s}
 .hdr{display:flex;gap:5px;align-items:center}
-.dot{width:10px;height:10px;border-radius:50%;background:#eab308;flex-shrink:0;box-shadow:0 0 8px #eab308}
+.dot{width:12px;height:12px;border-radius:50%;background:#eab308;flex-shrink:0;box-shadow:0 0 8px #eab308}
 .dot.ok{background:#22c55e;box-shadow:0 0 8px #22c55e}
 .name-box{flex:1;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#171b24;color:#fff;font-size:14px;font-weight:700;user-select:text;-webkit-user-select:text}
 .name-box:focus{outline:none;border-color:#ef4444}
 .icon-btn{padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#1c212c;color:#e2e8f0;font-weight:800;font-size:12px;white-space:nowrap}
 .icon-btn:active{background:#2d3546}
+.kick-btn{background:#3b1219;border-color:#ef4444;color:#fca5a5;display:none}
+.kick-btn.show{display:inline-block}
 .players{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .pbtn{padding:7px 4px;border:2px solid #262c38;border-radius:11px;background:#161a23;color:#8b95a5;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
 .pbtn .tag{font-weight:900;font-size:13px}
@@ -57,7 +59,8 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   <span id="dot" class="dot" title="Connection status"></span>
   <input id="pname" class="name-box" type="text" maxlength="14" placeholder="Your Name">
   <button id="sndBtn" class="icon-btn" onclick="toggleSnd()">🔊</button>
-  <button id="leaveBtn" class="icon-btn">Leave</button>
+  <button id="kickBtn" class="icon-btn kick-btn" onclick="kickAll()">Kick All</button>
+  <button class="icon-btn" onclick="leaveSeat()">Leave</button>
   <button class="icon-btn" onclick="openQr()">QR</button>
   <button class="icon-btn" onclick="toggleFs()">Full</button>
 </div>
@@ -88,7 +91,6 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   </div>
 </div>
 <script>
-// Generate custom glossy red Buzz! Home Screen icon & web app manifest inline
 (function(){
   try{
     const c=document.createElement('canvas');c.width=c.height=180;
@@ -105,7 +107,7 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
     const png=c.toDataURL('image/png');
     document.getElementById('appIcon').href=png;
     document.getElementById('favIcon').href=png;
-    const mf={name:'Buzz! PS5 Controller',short_name:'Buzz! Pad',start_url:location.href,display:'standalone',background_color:'#0d0f14',theme_color:'#0d0f14',icons:[{src:png,sizes:'180x180',type:'image/png'}]};
+    const mf={name:'Buzz! PS5 Controller',short_name:'Buzz! Pad',start_url:location.origin+location.pathname,display:'standalone',background_color:'#0d0f14',theme_color:'#0d0f14',icons:[{src:png,sizes:'180x180',type:'image/png'}]};
     document.getElementById('appManifest').href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(mf));
   }catch{}
 })();
@@ -114,6 +116,29 @@ const RELAY='https://'+['ps5-buzz-relay','onrender','com'].join('.');
 const BASE=location.host?location.origin:RELAY;
 const cid=localStorage.getItem('buzz_cid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
 localStorage.setItem('buzz_cid',cid);
+
+// Host-only Kick All unlock (via ?host=PIN or tapping the status dot 4 times)
+const urlHost=new URLSearchParams(location.search).get('host');
+if(urlHost)localStorage.setItem('buzz_host_key',urlHost);
+let hostKey=localStorage.getItem('buzz_host_key')||'';
+const kickBtn=document.getElementById('kickBtn');
+if(hostKey)kickBtn.classList.add('show');
+
+let dotTaps=0,dotTimer=null;
+document.getElementById('dot').addEventListener('click',()=>{
+  dotTaps++;clearTimeout(dotTimer);
+  dotTimer=setTimeout(()=>{dotTaps=0;},1200);
+  if(dotTaps>=4){
+    dotTaps=0;
+    const pin=prompt('Enter Host PIN to enable Kick All:');
+    if(pin){
+      hostKey=pin.trim();
+      localStorage.setItem('buzz_host_key',hostKey);
+      kickBtn.classList.add('show');
+    }
+  }
+});
+
 let mySeat=-1;
 let slotsData=[{name:'',id:''},{name:'',id:''},{name:'',id:''},{name:'',id:''}];
 const nameEl=document.getElementById('pname');
@@ -193,26 +218,18 @@ function claimSeat(n){
   syncSlots('&act=claim&p='+n+'&name='+nm);
 }
 
-const leaveBtn=document.getElementById('leaveBtn');
-let leaveHold=null,didReset=false;
-leaveBtn.addEventListener('pointerdown',e=>{
-  e.preventDefault();didReset=false;
-  leaveHold=setTimeout(()=>{
-    didReset=true;
-    slotsData=[{name:'',id:''},{name:'',id:''},{name:'',id:''},{name:'',id:''}];
-    renderSlots();
-    syncSlots('&act=reset');
-  },1500);
-});
-leaveBtn.addEventListener('pointerup',e=>{
-  e.preventDefault();clearTimeout(leaveHold);
-  if(!didReset){
-    slotsData=slotsData.map(sl=>sl.id===cid?{name:'',id:''}:sl);
-    renderSlots();
-    syncSlots('&act=leave');
-  }
-});
-leaveBtn.addEventListener('pointercancel',()=>clearTimeout(leaveHold));
+function leaveSeat(){
+  slotsData=slotsData.map(sl=>sl.id===cid?{name:'',id:''}:sl);
+  renderSlots();
+  syncSlots('&act=leave');
+}
+
+function kickAll(){
+  if(!hostKey)return;
+  slotsData=[{name:'',id:''},{name:'',id:''},{name:'',id:''},{name:'',id:''}];
+  renderSlots();
+  syncSlots('&act=reset&key='+encodeURIComponent(hostKey));
+}
 
 function startEvents(){
   const es=new EventSource(RELAY+'/api/events');
@@ -321,7 +338,7 @@ function makeQrSvg(text){
   return '<svg xmlns="http://w3.org" viewBox="0 0 '+size+' '+size+'" width="210" height="210" shape-rendering="crispEdges"><rect width="'+size+'" height="'+size+'" fill="#fff"/><g fill="#000">'+rects+'</g></svg>';
 }
 function openQr(){
-  const u=window.location.href;
+  const u=location.origin+location.pathname;
   document.getElementById('qrurl').textContent=u;
   document.getElementById('qrbox').innerHTML=makeQrSvg(u);
   document.getElementById('qrmodal').classList.add('open');
