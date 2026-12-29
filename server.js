@@ -3,8 +3,15 @@ const fs = require('fs');
 
 const html = fs.readFileSync('index.html', 'utf8');
 let heldMask = [0, 0, 0, 0];
+let pendingMask = [0, 0, 0, 0];
+let pendingUntil = [0, 0, 0, 0];
 let pulseMask = [0, 0, 0, 0];
-let pulseUntil = [0, 0, 0, 0];
+let pulseUntil = [
+  { BUZZ: 0, BLUE: 0, ORANGE: 0, GREEN: 0, YELLOW: 0, UP: 0, DOWN: 0, START: 0 },
+  { BUZZ: 0, BLUE: 0, ORANGE: 0, GREEN: 0, YELLOW: 0, UP: 0, DOWN: 0, START: 0 },
+  { BUZZ: 0, BLUE: 0, ORANGE: 0, GREEN: 0, YELLOW: 0, UP: 0, DOWN: 0, START: 0 },
+  { BUZZ: 0, BLUE: 0, ORANGE: 0, GREEN: 0, YELLOW: 0, UP: 0, DOWN: 0, START: 0 }
+];
 let slots = [
   { name: '', id: '', seen: 0 },
   { name: '', id: '', seen: 0 },
@@ -24,6 +31,7 @@ function cleanSlots(now) {
     if (slots[i].id && now - slots[i].seen > 45000) {
       slots[i] = { name: '', id: '', seen: 0 };
       heldMask[i] = 0;
+      pendingMask[i] = 0;
       changed = true;
     }
   }
@@ -74,11 +82,14 @@ http.createServer((req, res) => {
         heldMask[p] &= ~B[b];
       } else {
         heldMask[p] |= B[b];
+        if (now > pendingUntil[p]) pendingMask[p] = 0;
+        pendingMask[p] |= B[b];
+        pendingUntil[p] = now + 1500;
         pulseMask[p] |= B[b];
-        pulseUntil[p] = now + 115;
+        pulseUntil[p][b] = now + 140;
       }
     }
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
     return res.end('1');
   }
 
@@ -90,7 +101,7 @@ http.createServer((req, res) => {
     const name = (u.searchParams.get('name') || '').trim().slice(0, 14);
 
     if (act === 'reset') {
-      for (let i = 0; i < 4; i++) { slots[i] = { name: '', id: '', seen: 0 }; heldMask[i] = 0; }
+      for (let i = 0; i < 4; i++) { slots[i] = { name: '', id: '', seen: 0 }; heldMask[i] = 0; pendingMask[i] = 0; }
       changed = true;
     } else if (act === 'claim' && p >= 0 && p < 4 && id) {
       if (!slots[p].id || slots[p].id === id) {
@@ -102,7 +113,7 @@ http.createServer((req, res) => {
       }
     } else if (act === 'leave' && id) {
       for (let i = 0; i < 4; i++) {
-        if (slots[i].id === id) { slots[i] = { name: '', id: '', seen: 0 }; heldMask[i] = 0; changed = true; }
+        if (slots[i].id === id) { slots[i] = { name: '', id: '', seen: 0 }; heldMask[i] = 0; pendingMask[i] = 0; changed = true; }
       }
     } else if (id) {
       for (let i = 0; i < 4; i++) {
@@ -118,8 +129,14 @@ http.createServer((req, res) => {
   if (u.pathname === '/api/ps5-poll') {
     const out = [0, 0, 0, 0];
     for (let i = 0; i < 4; i++) {
-      if (pulseMask[i] && now > pulseUntil[i]) pulseMask[i] = 0;
-      out[i] = heldMask[i] | pulseMask[i];
+      if (now > pendingUntil[i]) pendingMask[i] = 0;
+      let activePulse = 0;
+      for (const k in B) {
+        if (now < pulseUntil[i][k]) activePulse |= B[k];
+      }
+      pulseMask[i] = activePulse;
+      out[i] = heldMask[i] | pendingMask[i] | pulseMask[i];
+      pendingMask[i] = 0;
     }
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
     return res.end(out.join(','));
