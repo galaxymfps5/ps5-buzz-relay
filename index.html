@@ -6,17 +6,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Buzz! PS5 Controller</title>
+<title>Buzz! Junior Controller</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#0d0f14;color:#fff;font-family:system-ui,-apple-system,sans-serif}
-body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
-.hdr{display:flex;gap:6px;align-items:center}
+body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;border:5px solid transparent;transition:border-color .06s}
+.hdr{display:flex;gap:5px;align-items:center}
 .dot{width:10px;height:10px;border-radius:50%;background:#eab308;flex-shrink:0;box-shadow:0 0 8px #eab308}
 .dot.ok{background:#22c55e;box-shadow:0 0 8px #22c55e}
-.name-box{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid #2a303c;background:#171b24;color:#fff;font-size:14px;font-weight:700;user-select:text;-webkit-user-select:text}
+.name-box{flex:1;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#171b24;color:#fff;font-size:14px;font-weight:700;user-select:text;-webkit-user-select:text}
 .name-box:focus{outline:none;border-color:#ef4444}
-.icon-btn{padding:8px 10px;border-radius:10px;border:1px solid #2a303c;background:#1c212c;color:#e2e8f0;font-weight:800;font-size:12px;white-space:nowrap}
+.icon-btn{padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#1c212c;color:#e2e8f0;font-weight:800;font-size:12px;white-space:nowrap}
 .icon-btn:active{background:#2d3546}
 .players{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .pbtn{padding:7px 4px;border:2px solid #262c38;border-radius:11px;background:#161a23;color:#8b95a5;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
@@ -27,11 +27,11 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
 .pbtn.act[data-p="2"]{border-color:#22c55e;background:#122b1d;color:#fff}
 .pbtn.act[data-p="3"]{border-color:#eab308;background:#2e2610;color:#fff}
 .pbtn.taken{opacity:.45;border-style:dashed}
-.buzz{flex:2.35;border-radius:24px;border:none;background:radial-gradient(circle at 35% 28%,#ff6b6b,#dc2626 65%,#991b1b);box-shadow:0 8px 0 #691414,0 10px 24px rgba(220,38,38,.35);color:#fff;font-size:36px;font-weight:900;letter-spacing:2px;text-shadow:0 2px 6px rgba(0,0,0,.4)}
-.buzz:active,.opt:active{transform:translateY(5px);box-shadow:0 2px 0 #000}
+.buzz{flex:2.45;border-radius:24px;border:none;background:radial-gradient(circle at 35% 28%,#ff6b6b,#dc2626 65%,#991b1b);box-shadow:0 8px 0 #691414,0 10px 24px rgba(220,38,38,.35);color:#fff;font-size:38px;font-weight:900;letter-spacing:2px;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.buzz.pressed,.opt.pressed{transform:translateY(5px);box-shadow:0 2px 0 #000;filter:brightness(1.18)}
 .buzz.locked,.opt.locked{opacity:.35;pointer-events:none}
-.opts{flex:3;display:flex;flex-direction:column;gap:9px}
-.opt{flex:1;border-radius:16px;border:none;font-size:21px;font-weight:900;letter-spacing:1px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.5)}
+.opts{flex:3.2;display:flex;flex-direction:column;gap:7px}
+.opt{flex:1;border-radius:16px;border:none;font-size:22px;font-weight:900;letter-spacing:1px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.5)}
 .blue{background:linear-gradient(180deg,#3b82f6,#1d4ed8)}
 .orange{background:linear-gradient(180deg,#f97316,#c2410c)}
 .green{background:linear-gradient(180deg,#22c55e,#15803d)}
@@ -51,7 +51,8 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
 <div class="hdr">
   <span id="dot" class="dot" title="Connection status"></span>
   <input id="pname" class="name-box" type="text" maxlength="14" placeholder="Your Name">
-  <button class="icon-btn" onclick="leaveSeat()">Leave</button>
+  <button id="sndBtn" class="icon-btn" onclick="toggleSnd()">🔊</button>
+  <button id="leaveBtn" class="icon-btn">Leave</button>
   <button class="icon-btn" onclick="openQr()">QR</button>
   <button class="icon-btn" onclick="toggleFs()">Full</button>
 </div>
@@ -98,6 +99,42 @@ nameEl.addEventListener('input',()=>{
   if(mySeat>=0)nameTimer=setTimeout(()=>claimSeat(mySeat),300);
 });
 
+// Keep phone screen awake automatically during Jungle Party / RoboJam rounds
+let wakeLock=null;
+async function keepAwake(){
+  try{if('wakeLock' in navigator&&!wakeLock)wakeLock=await navigator.wakeLock.request('screen');}catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wakeLock=null;keepAwake();}});
+document.addEventListener('pointerdown',keepAwake,{once:true});
+
+// Eyes-free Web Audio tone per button + peripheral screen-edge flash
+let sndOn=localStorage.getItem('buzz_snd')!=='0';
+const sndBtn=document.getElementById('sndBtn');
+sndBtn.textContent=sndOn?'🔊':'🔇';
+function toggleSnd(){sndOn=!sndOn;localStorage.setItem('buzz_snd',sndOn?'1':'0');sndBtn.textContent=sndOn?'🔊':'🔇';}
+
+let actx=null;
+const TONES={BUZZ:[220,'sawtooth'],BLUE:[392,'triangle'],ORANGE:[494,'triangle'],GREEN:[587,'triangle'],YELLOW:[740,'triangle'],UP:[520,'sine'],DOWN:[340,'sine'],START:[660,'sine']};
+const GLOW={BUZZ:'#ef4444',BLUE:'#3b82f6',ORANGE:'#f97316',GREEN:'#22c55e',YELLOW:'#facc15'};
+let flashTimer=null;
+function feedback(b){
+  if(GLOW[b]){
+    document.body.style.borderColor=GLOW[b];
+    clearTimeout(flashTimer);
+    flashTimer=setTimeout(()=>{document.body.style.borderColor='transparent';},110);
+  }
+  if(!sndOn||!TONES[b])return;
+  try{
+    if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended')actx.resume();
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type=TONES[b][1];o.frequency.value=TONES[b][0];
+    g.gain.setValueAtTime(0.14,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+0.075);
+    o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+0.08);
+  }catch{}
+}
+
 function renderSlots(){
   mySeat=-1;
   for(let i=0;i<4;i++){
@@ -126,18 +163,33 @@ function claimSeat(n){
   const s=slotsData[n];
   if(s&&s.id&&s.id!==cid)return;
   const nm=encodeURIComponent(nameEl.value.trim()||('Player '+(n+1)));
-  // Optimistic instant highlight so it never feels laggy
   slotsData=slotsData.map((sl,i)=>i===n?{name:nameEl.value.trim()||('Player '+(n+1)),id:cid}:(sl.id===cid?{name:'',id:''}:sl));
   renderSlots();
   syncSlots('&act=claim&p='+n+'&name='+nm);
 }
-function leaveSeat(){
-  slotsData=slotsData.map(sl=>sl.id===cid?{name:'',id:''}:sl);
-  renderSlots();
-  syncSlots('&act=leave');
-}
 
-// Instant live push updates via Server-Sent Events (SSE)
+// Tap Leave to leave your seat; Hold Leave for 1.5s to clear all 4 seats
+const leaveBtn=document.getElementById('leaveBtn');
+let leaveHold=null,didReset=false;
+leaveBtn.addEventListener('pointerdown',e=>{
+  e.preventDefault();didReset=false;
+  leaveHold=setTimeout(()=>{
+    didReset=true;
+    slotsData=[{name:'',id:''},{name:'',id:''},{name:'',id:''},{name:'',id:''}];
+    renderSlots();
+    syncSlots('&act=reset');
+  },1500);
+});
+leaveBtn.addEventListener('pointerup',e=>{
+  e.preventDefault();clearTimeout(leaveHold);
+  if(!didReset){
+    slotsData=slotsData.map(sl=>sl.id===cid?{name:'',id:''}:sl);
+    renderSlots();
+    syncSlots('&act=leave');
+  }
+});
+leaveBtn.addEventListener('pointercancel',()=>clearTimeout(leaveHold));
+
 function startEvents(){
   const es=new EventSource(RELAY+'/api/events');
   es.onopen=()=>dotEl.classList.add('ok');
@@ -155,18 +207,31 @@ function toggleFs(){
   else document.exitFullscreen?.().catch(()=>{});
 }
 
-function send(b){
-  if(navigator.vibrate)navigator.vibrate(30);
+function send(b,s){
+  if(s){
+    if(navigator.vibrate)navigator.vibrate(25);
+    feedback(b);
+  }
   const targetP=mySeat>=0?mySeat:0;
-  fetch(BASE+'/api/buzz?p='+targetP+'&b='+b,{method:'POST',keepalive:true}).catch(()=>{});
+  fetch(BASE+'/api/buzz?p='+targetP+'&b='+b+'&s='+s,{method:'POST',keepalive:true}).catch(()=>{});
 }
 document.querySelectorAll('[data-b]').forEach(el=>{
   const b=el.dataset.b;
   el.addEventListener('pointerdown',e=>{
     e.preventDefault();
     if(mySeat<0&&(b==='BUZZ'||b==='BLUE'||b==='ORANGE'||b==='GREEN'||b==='YELLOW'))return;
-    send(b);
+    el.classList.add('pressed');
+    send(b,1);
   });
+  const rel=e=>{
+    e.preventDefault();
+    if(el.classList.contains('pressed')){
+      el.classList.remove('pressed');
+      send(b,0);
+    }
+  };
+  el.addEventListener('pointerup',rel);
+  el.addEventListener('pointercancel',rel);
 });
 
 function makeQrSvg(text){
