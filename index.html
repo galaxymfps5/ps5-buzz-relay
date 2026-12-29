@@ -62,6 +62,7 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   <button id="sndBtn" class="icon-btn" onclick="toggleSnd()">🔊</button>
   <button class="icon-btn kick-btn" onclick="kickAll()">Kick All</button>
   <button class="icon-btn" onclick="leaveSeat()">Leave</button>
+  <button class="icon-btn" onclick="openCloud()">☁️</button>
   <button class="icon-btn" onclick="openQr()">QR</button>
   <button class="icon-btn" onclick="toggleFs()">Full</button>
 </div>
@@ -100,6 +101,16 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
     <button class="cancel-btn" onclick="closePin()">Cancel</button>
   </div>
 </div>
+<div id="cloudmodal" class="modal" onclick="if(event.target===this)closeCloud()">
+  <div class="card">
+    <h3>☁️ Online Cloud Relay</h3>
+    <p>Paste your Render web address to play over Discord or mobile data, or disable for local Wi-Fi only.</p>
+    <input id="cloudinput" class="pin-in" style="font-size:14px;letter-spacing:0" type="url" placeholder="https://onrender.com">
+    <button class="close-btn" onclick="saveCloud()">Save &amp; Connect</button>
+    <button class="cancel-btn" onclick="clearCloud()">Disable Cloud (Local Wi-Fi Only)</button>
+    <button class="cancel-btn" onclick="closeCloud()">Close</button>
+  </div>
+</div>
 <script>
 (function(){
   try{
@@ -122,10 +133,45 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   }catch{}
 })();
 
-const RELAY='https://'+['ps5-buzz-relay','onrender','com'].join('.');
+let savedCloud=localStorage.getItem('buzz_cloud_url')||'';
+const isLocalHost=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(location.hostname);
+let RELAY=(!isLocalHost&&location.origin)?location.origin:savedCloud;
 const BASE=location.host?location.origin:RELAY;
 const cid=localStorage.getItem('buzz_cid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
 localStorage.setItem('buzz_cid',cid);
+
+function closeCloud(){document.getElementById('cloudmodal').classList.remove('open');}
+function openCloud(){
+  document.getElementById('cloudmodal').classList.add('open');
+  const inp=document.getElementById('cloudinput');
+  inp.value=savedCloud;
+  if(isLocalHost){
+    fetch('/api/buzz-relay',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+      if(d&&d.url){inp.value=d.url;savedCloud=d.url;localStorage.setItem('buzz_cloud_url',d.url);}
+    }).catch(()=>{});
+  }
+}
+function saveCloud(){
+  let u=document.getElementById('cloudinput').value.trim().replace(/\/$/,'');
+  if(!u)return;
+  if(!/^https?:\/\//i.test(u))u='https://'+u;
+  savedCloud=u;
+  localStorage.setItem('buzz_cloud_url',u);
+  if(isLocalHost){
+    fetch('/api/buzz-relay?url='+encodeURIComponent(u),{cache:'no-store'}).catch(()=>{});
+  }
+  closeCloud();
+  location.reload();
+}
+function clearCloud(){
+  savedCloud='';
+  localStorage.removeItem('buzz_cloud_url');
+  if(isLocalHost){
+    fetch('/api/buzz-relay?url=off',{cache:'no-store'}).catch(()=>{});
+  }
+  closeCloud();
+  location.reload();
+}
 
 let hostKey=localStorage.getItem('buzz_host_key')||'';
 function closePin(){document.getElementById('pinmodal').classList.remove('open');}
@@ -149,11 +195,11 @@ function kickAll(){
   doKick(hostKey);
 }
 function doKick(k){
-  fetch(RELAY+'/api/buzz-slots?id='+encodeURIComponent(cid)+'&act=reset&key='+encodeURIComponent(k),{cache:'no-store'})
+  const target=RELAY||BASE;
+  fetch(target+'/api/buzz-slots?id='+encodeURIComponent(cid)+'&act=reset&key='+encodeURIComponent(k),{cache:'no-store'})
     .then(r=>r.json()).then(d=>{
       if(d&&d.slots){
         slotsData=d.slots;renderSlots();
-        // If seats are still occupied, the entered PIN was wrong
         if(d.slots.some(s=>s.id)){
           hostKey='';localStorage.removeItem('buzz_host_key');
           openPin('Wrong PIN — try again');
@@ -225,7 +271,8 @@ function renderSlots(){
 }
 
 function syncSlots(qs=''){
-  fetch(RELAY+'/api/buzz-slots?id='+encodeURIComponent(cid)+qs,{cache:'no-store'})
+  const target=RELAY||BASE;
+  fetch(target+'/api/buzz-slots?id='+encodeURIComponent(cid)+qs,{cache:'no-store'})
     .then(r=>r.json()).then(d=>{
       dotEl.classList.add('ok');
       if(d&&d.slots){slotsData=d.slots;renderSlots();}
@@ -248,6 +295,7 @@ function leaveSeat(){
 }
 
 function startEvents(){
+  if(!RELAY){dotEl.classList.add('ok');return;}
   const es=new EventSource(RELAY+'/api/events');
   es.onopen=()=>dotEl.classList.add('ok');
   es.onmessage=ev=>{
