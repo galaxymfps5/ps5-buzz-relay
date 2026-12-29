@@ -82,42 +82,21 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   </div>
 </div>
 <script>
+const RELAY='https://'+['ps5-buzz-relay','onrender','com'].join('.');
+const BASE=location.host?location.origin:RELAY;
 const cid=localStorage.getItem('buzz_cid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
 localStorage.setItem('buzz_cid',cid);
-let mySeat=-1,wantedSeat=-1,ws=null;
+let mySeat=-1;
 let slotsData=[{name:'',id:''},{name:'',id:''},{name:'',id:''},{name:'',id:''}];
 const nameEl=document.getElementById('pname');
 const dotEl=document.getElementById('dot');
 nameEl.value=localStorage.getItem('buzz_name')||'';
+let nameTimer=null;
 nameEl.addEventListener('input',()=>{
   localStorage.setItem('buzz_name',nameEl.value);
-  if(mySeat>=0)claimSeat(mySeat);
+  clearTimeout(nameTimer);
+  if(mySeat>=0)nameTimer=setTimeout(()=>claimSeat(mySeat),300);
 });
-
-function wsSend(obj){
-  if(ws&&ws.readyState===1)ws.send(JSON.stringify(obj));
-}
-
-function connectWs(){
-  const proto=location.protocol==='https:'?'wss:':'ws:';
-  const host=location.host||['ps5-buzz-relay','onrender','com'].join('.');
-  ws=new WebSocket(proto+'//'+host);
-  ws.onopen=()=>{
-    dotEl.classList.add('ok');
-    if(wantedSeat>=0)claimSeat(wantedSeat);
-    else wsSend({type:'ping',id:cid});
-  };
-  ws.onmessage=ev=>{
-    try{
-      const d=JSON.parse(ev.data);
-      if(d.type==='slots'&&d.slots){slotsData=d.slots;renderSlots();}
-    }catch{}
-  };
-  ws.onclose=()=>{dotEl.classList.remove('ok');setTimeout(connectWs,800);};
-  ws.onerror=()=>{try{ws.close();}catch{}};
-}
-connectWs();
-setInterval(()=>wsSend({type:'ping',id:cid}),8000);
 
 function renderSlots(){
   mySeat=-1;
@@ -135,14 +114,41 @@ function renderSlots(){
   document.querySelector('.buzz').textContent=locked?'TAP P1–P4':'BUZZ!';
 }
 
+function syncSlots(qs=''){
+  fetch(RELAY+'/api/buzz-slots?id='+encodeURIComponent(cid)+qs,{cache:'no-store'})
+    .then(r=>r.json()).then(d=>{
+      dotEl.classList.add('ok');
+      if(d&&d.slots){slotsData=d.slots;renderSlots();}
+    }).catch(()=>dotEl.classList.remove('ok'));
+}
+
 function claimSeat(n){
   const s=slotsData[n];
   if(s&&s.id&&s.id!==cid)return;
-  wantedSeat=n;
-  const nm=nameEl.value.trim()||('Player '+(n+1));
-  wsSend({type:'claim',p:n,id:cid,name:nm});
+  const nm=encodeURIComponent(nameEl.value.trim()||('Player '+(n+1)));
+  // Optimistic instant highlight so it never feels laggy
+  slotsData=slotsData.map((sl,i)=>i===n?{name:nameEl.value.trim()||('Player '+(n+1)),id:cid}:(sl.id===cid?{name:'',id:''}:sl));
+  renderSlots();
+  syncSlots('&act=claim&p='+n+'&name='+nm);
 }
-function leaveSeat(){wantedSeat=-1;wsSend({type:'leave',id:cid});}
+function leaveSeat(){
+  slotsData=slotsData.map(sl=>sl.id===cid?{name:'',id:''}:sl);
+  renderSlots();
+  syncSlots('&act=leave');
+}
+
+// Instant live push updates via Server-Sent Events (SSE)
+function startEvents(){
+  const es=new EventSource(RELAY+'/api/events');
+  es.onopen=()=>dotEl.classList.add('ok');
+  es.onmessage=ev=>{
+    try{const d=JSON.parse(ev.data);if(d&&d.slots){slotsData=d.slots;renderSlots();}}catch{}
+  };
+  es.onerror=()=>dotEl.classList.remove('ok');
+}
+startEvents();
+syncSlots();
+setInterval(()=>syncSlots(),10000);
 
 function toggleFs(){
   if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});
@@ -152,7 +158,7 @@ function toggleFs(){
 function send(b){
   if(navigator.vibrate)navigator.vibrate(30);
   const targetP=mySeat>=0?mySeat:0;
-  wsSend({type:'tap',p:targetP,b:b});
+  fetch(BASE+'/api/buzz?p='+targetP+'&b='+b,{method:'POST',keepalive:true}).catch(()=>{});
 }
 document.querySelectorAll('[data-b]').forEach(el=>{
   const b=el.dataset.b;
