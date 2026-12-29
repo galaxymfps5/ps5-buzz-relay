@@ -21,10 +21,9 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
 .dot.ok{background:#22c55e;box-shadow:0 0 8px #22c55e}
 .name-box{flex:1;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#171b24;color:#fff;font-size:14px;font-weight:700;user-select:text;-webkit-user-select:text}
 .name-box:focus{outline:none;border-color:#ef4444}
-.icon-btn{padding:8px 9px;border-radius:10px;border:1px solid #2a303c;background:#1c212c;color:#e2e8f0;font-weight:800;font-size:12px;white-space:nowrap}
+.icon-btn{padding:8px 8px;border-radius:10px;border:1px solid #2a303c;background:#1c212c;color:#e2e8f0;font-weight:800;font-size:12px;white-space:nowrap}
 .icon-btn:active{background:#2d3546}
-.kick-btn{background:#3b1219;border-color:#ef4444;color:#fca5a5;display:none}
-.kick-btn.show{display:inline-block}
+.kick-btn{background:#3b1219;border-color:#ef4444;color:#fca5a5}
 .players{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .pbtn{padding:7px 4px;border:2px solid #262c38;border-radius:11px;background:#161a23;color:#8b95a5;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
 .pbtn .tag{font-weight:900;font-size:13px}
@@ -51,8 +50,9 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
 .card h3{margin:0 0 6px;font-size:19px}
 .card p{margin:0 0 14px;font-size:13px;color:#94a3b8;word-break:break-all}
 .qr-wrap{background:#fff;padding:14px;border-radius:14px;display:inline-block;margin-bottom:14px}
-.pin-in{width:100%;padding:12px;border-radius:11px;border:1px solid #2e3545;background:#0d0f14;color:#fff;font-size:20px;font-weight:900;text-align:center;letter-spacing:6px;margin-bottom:12px;user-select:text;-webkit-user-select:text}
+.pin-in{width:100%;padding:12px;border-radius:11px;border:1px solid #2e3545;background:#0d0f14;color:#fff;font-size:22px;font-weight:900;text-align:center;letter-spacing:6px;margin-bottom:12px;user-select:text;-webkit-user-select:text}
 .close-btn{width:100%;padding:12px;border-radius:11px;border:none;background:#ef4444;color:#fff;font-weight:800;font-size:15px}
+.cancel-btn{width:100%;padding:10px;border-radius:11px;border:1px solid #2e3545;background:transparent;color:#94a3b8;font-weight:700;font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -60,8 +60,8 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   <span id="dot" class="dot" title="Connection status"></span>
   <input id="pname" class="name-box" type="text" maxlength="14" placeholder="Your Name">
   <button id="sndBtn" class="icon-btn" onclick="toggleSnd()">🔊</button>
-  <button id="kickBtn" class="icon-btn kick-btn" onclick="kickAll()">Kick All</button>
-  <button id="leaveBtn" class="icon-btn">Leave</button>
+  <button class="icon-btn kick-btn" onclick="kickAll()">Kick All</button>
+  <button class="icon-btn" onclick="leaveSeat()">Leave</button>
   <button class="icon-btn" onclick="openQr()">QR</button>
   <button class="icon-btn" onclick="toggleFs()">Full</button>
 </div>
@@ -93,10 +93,11 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
 </div>
 <div id="pinmodal" class="modal" onclick="if(event.target===this)closePin()">
   <div class="card">
-    <h3>Host Unlock</h3>
-    <p>Enter your 4-digit Host PIN to enable Kick All</p>
-    <input id="pininput" class="pin-in" type="tel" maxlength="8" placeholder="••••">
-    <button class="close-btn" onclick="savePin()">Unlock Host Mode</button>
+    <h3>Host PIN Required</h3>
+    <p id="pinmsg">Enter the 4-digit Host PIN to kick all players</p>
+    <input id="pininput" class="pin-in" type="tel" inputmode="numeric" maxlength="8" placeholder="••••">
+    <button class="close-btn" onclick="submitPin()">Kick All Players</button>
+    <button class="cancel-btn" onclick="closePin()">Cancel</button>
   </div>
 </div>
 <script>
@@ -126,21 +127,39 @@ const BASE=location.host?location.origin:RELAY;
 const cid=localStorage.getItem('buzz_cid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
 localStorage.setItem('buzz_cid',cid);
 
-const urlHost=new URLSearchParams(location.search).get('host');
-if(urlHost)localStorage.setItem('buzz_host_key',urlHost);
 let hostKey=localStorage.getItem('buzz_host_key')||'';
-const kickBtn=document.getElementById('kickBtn');
-if(hostKey)kickBtn.classList.add('show');
-
 function closePin(){document.getElementById('pinmodal').classList.remove('open');}
-function savePin(){
+function openPin(msg){
+  document.getElementById('pinmsg').textContent=msg||'Enter the 4-digit Host PIN to kick all players';
+  const inp=document.getElementById('pininput');
+  inp.value='';
+  document.getElementById('pinmodal').classList.add('open');
+  setTimeout(()=>inp.focus(),50);
+}
+function submitPin(){
   const v=document.getElementById('pininput').value.trim();
-  if(v){
-    hostKey=v;
-    localStorage.setItem('buzz_host_key',hostKey);
-    kickBtn.classList.add('show');
-  }
+  if(!v)return;
+  hostKey=v;
+  localStorage.setItem('buzz_host_key',hostKey);
   closePin();
+  doKick(hostKey);
+}
+function kickAll(){
+  if(!hostKey){openPin();return;}
+  doKick(hostKey);
+}
+function doKick(k){
+  fetch(RELAY+'/api/buzz-slots?id='+encodeURIComponent(cid)+'&act=reset&key='+encodeURIComponent(k),{cache:'no-store'})
+    .then(r=>r.json()).then(d=>{
+      if(d&&d.slots){
+        slotsData=d.slots;renderSlots();
+        // If seats are still occupied, the entered PIN was wrong
+        if(d.slots.some(s=>s.id)){
+          hostKey='';localStorage.removeItem('buzz_host_key');
+          openPin('Wrong PIN — try again');
+        }
+      }
+    }).catch(()=>{});
 }
 
 let mySeat=-1;
@@ -222,32 +241,10 @@ function claimSeat(n){
   syncSlots('&act=claim&p='+n+'&name='+nm);
 }
 
-// Tap Leave to leave your seat; Hold Leave for 1.8s to open the Host PIN box
-const leaveBtn=document.getElementById('leaveBtn');
-let leaveHold=null,openedHost=false;
-leaveBtn.addEventListener('pointerdown',e=>{
-  e.preventDefault();openedHost=false;
-  leaveHold=setTimeout(()=>{
-    openedHost=true;
-    document.getElementById('pininput').value=hostKey;
-    document.getElementById('pinmodal').classList.add('open');
-  },1800);
-});
-leaveBtn.addEventListener('pointerup',e=>{
-  e.preventDefault();clearTimeout(leaveHold);
-  if(!openedHost){
-    slotsData=slotsData.map(sl=>sl.id===cid?{name:'',id:''}:sl);
-    renderSlots();
-    syncSlots('&act=leave');
-  }
-});
-leaveBtn.addEventListener('pointercancel',()=>clearTimeout(leaveHold));
-
-function kickAll(){
-  if(!hostKey)return;
-  slotsData=[{name:'',id:''},{name:'',id:''},{name:'',id:''},{name:'',id:''}];
+function leaveSeat(){
+  slotsData=slotsData.map(sl=>sl.id===cid?{name:'',id:''}:sl);
   renderSlots();
-  syncSlots('&act=reset&key='+encodeURIComponent(hostKey));
+  syncSlots('&act=leave');
 }
 
 function startEvents(){
