@@ -5,8 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Buzz! Pad">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0f14">
 <title>Buzz! Junior Controller</title>
+<link id="appIcon" rel="apple-touch-icon">
+<link id="favIcon" rel="icon" type="image/png">
+<link id="appManifest" rel="manifest">
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#0d0f14;color:#fff;font-family:system-ui,-apple-system,sans-serif}
@@ -83,6 +88,28 @@ body{padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inse
   </div>
 </div>
 <script>
+// Generate custom glossy red Buzz! Home Screen icon & web app manifest inline
+(function(){
+  try{
+    const c=document.createElement('canvas');c.width=c.height=180;
+    const g=c.getContext('2d');
+    g.fillStyle='#0d0f14';g.fillRect(0,0,180,180);
+    g.fillStyle='#1e2430';g.beginPath();g.arc(90,94,68,0,Math.PI*2);g.fill();
+    g.fillStyle='#7f1d1d';g.beginPath();g.arc(90,96,58,0,Math.PI*2);g.fill();
+    const gr=g.createRadialGradient(72,68,8,90,88,58);
+    gr.addColorStop(0,'#ff8787');gr.addColorStop(0.55,'#ef4444');gr.addColorStop(1,'#b91c1c');
+    g.fillStyle=gr;g.beginPath();g.arc(90,88,56,0,Math.PI*2);g.fill();
+    g.fillStyle='rgba(255,255,255,0.28)';g.beginPath();g.ellipse(72,64,22,12,-0.4,0,Math.PI*2);g.fill();
+    g.fillStyle='#fff';g.font='900 26px system-ui,-apple-system,sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText('BUZZ!',90,91);
+    const png=c.toDataURL('image/png');
+    document.getElementById('appIcon').href=png;
+    document.getElementById('favIcon').href=png;
+    const mf={name:'Buzz! PS5 Controller',short_name:'Buzz! Pad',start_url:location.href,display:'standalone',background_color:'#0d0f14',theme_color:'#0d0f14',icons:[{src:png,sizes:'180x180',type:'image/png'}]};
+    document.getElementById('appManifest').href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(mf));
+  }catch{}
+})();
+
 const RELAY='https://'+['ps5-buzz-relay','onrender','com'].join('.');
 const BASE=location.host?location.origin:RELAY;
 const cid=localStorage.getItem('buzz_cid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
@@ -99,7 +126,6 @@ nameEl.addEventListener('input',()=>{
   if(mySeat>=0)nameTimer=setTimeout(()=>claimSeat(mySeat),300);
 });
 
-// Keep phone screen awake automatically during Jungle Party / RoboJam rounds
 let wakeLock=null;
 async function keepAwake(){
   try{if('wakeLock' in navigator&&!wakeLock)wakeLock=await navigator.wakeLock.request('screen');}catch{}
@@ -107,7 +133,6 @@ async function keepAwake(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wakeLock=null;keepAwake();}});
 document.addEventListener('pointerdown',keepAwake,{once:true});
 
-// Eyes-free Web Audio tone per button + peripheral screen-edge flash
 let sndOn=localStorage.getItem('buzz_snd')!=='0';
 const sndBtn=document.getElementById('sndBtn');
 sndBtn.textContent=sndOn?'🔊':'🔇';
@@ -168,7 +193,6 @@ function claimSeat(n){
   syncSlots('&act=claim&p='+n+'&name='+nm);
 }
 
-// Tap Leave to leave your seat; Hold Leave for 1.5s to clear all 4 seats
 const leaveBtn=document.getElementById('leaveBtn');
 let leaveHold=null,didReset=false;
 leaveBtn.addEventListener('pointerdown',e=>{
