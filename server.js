@@ -2,8 +2,9 @@ const http = require('http');
 const fs = require('fs');
 
 const html = fs.readFileSync('index.html', 'utf8');
-let mask = [0, 0, 0, 0];
-let holdUntil = [0, 0, 0, 0];
+let heldMask = [0, 0, 0, 0];
+let pulseMask = [0, 0, 0, 0];
+let pulseUntil = [0, 0, 0, 0];
 let slots = [
   { name: '', id: '', seen: 0 },
   { name: '', id: '', seen: 0 },
@@ -22,6 +23,7 @@ function cleanSlots(now) {
   for (let i = 0; i < 4; i++) {
     if (slots[i].id && now - slots[i].seen > 45000) {
       slots[i] = { name: '', id: '', seen: 0 };
+      heldMask[i] = 0;
       changed = true;
     }
   }
@@ -66,9 +68,15 @@ http.createServer((req, res) => {
   if (u.pathname === '/api/buzz') {
     const p = +u.searchParams.get('p');
     const b = u.searchParams.get('b');
+    const s = u.searchParams.get('s');
     if (p >= 0 && p < 4 && B[b]) {
-      mask[p] |= B[b];
-      holdUntil[p] = now + 130;
+      if (s === '0') {
+        heldMask[p] &= ~B[b];
+      } else {
+        heldMask[p] |= B[b];
+        pulseMask[p] |= B[b];
+        pulseUntil[p] = now + 115;
+      }
     }
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     return res.end('1');
@@ -81,7 +89,10 @@ http.createServer((req, res) => {
     const id = (u.searchParams.get('id') || '').slice(0, 32);
     const name = (u.searchParams.get('name') || '').trim().slice(0, 14);
 
-    if (act === 'claim' && p >= 0 && p < 4 && id) {
+    if (act === 'reset') {
+      for (let i = 0; i < 4; i++) { slots[i] = { name: '', id: '', seen: 0 }; heldMask[i] = 0; }
+      changed = true;
+    } else if (act === 'claim' && p >= 0 && p < 4 && id) {
       if (!slots[p].id || slots[p].id === id) {
         for (let i = 0; i < 4; i++) {
           if (i !== p && slots[i].id === id) slots[i] = { name: '', id: '', seen: 0 };
@@ -91,7 +102,7 @@ http.createServer((req, res) => {
       }
     } else if (act === 'leave' && id) {
       for (let i = 0; i < 4; i++) {
-        if (slots[i].id === id) { slots[i] = { name: '', id: '', seen: 0 }; changed = true; }
+        if (slots[i].id === id) { slots[i] = { name: '', id: '', seen: 0 }; heldMask[i] = 0; changed = true; }
       }
     } else if (id) {
       for (let i = 0; i < 4; i++) {
@@ -105,9 +116,13 @@ http.createServer((req, res) => {
   }
 
   if (u.pathname === '/api/ps5-poll') {
-    for (let i = 0; i < 4; i++) if (mask[i] && now > holdUntil[i]) mask[i] = 0;
+    const out = [0, 0, 0, 0];
+    for (let i = 0; i < 4; i++) {
+      if (pulseMask[i] && now > pulseUntil[i]) pulseMask[i] = 0;
+      out[i] = heldMask[i] | pulseMask[i];
+    }
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
-    return res.end(mask.join(','));
+    return res.end(out.join(','));
   }
 
   res.writeHead(404); res.end();
